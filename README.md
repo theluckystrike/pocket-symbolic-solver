@@ -88,7 +88,7 @@ The free version has the command, the solve, the preview, Insert, the error mess
 
 Pro adds saved equations, named parameter sets, tables of results and history search. To get it:
 
-1. Sponsor [theluckystrike on GitHub Sponsors](https://notemods.com/pro/go?p=pocket-symbolic-solver&s=readme) with $5 a month, or $15 once.
+1. Sponsor [theluckystrike on GitHub Sponsors](https://notemods.com/pro/go?p=pocket-symbolic-solver&s=readme) with $9 a month, or $29 once.
 2. In Obsidian, open the settings of Pocket Symbolic Solver and select "Sign in with GitHub".
 3. The plugin copies a code and opens github.com/login/device. Paste the code there and approve.
 
