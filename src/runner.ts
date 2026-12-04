@@ -15,8 +15,14 @@ export type WorkerFactory = () => WorkerLike;
 
 type Pending = { resolve: (r: SolverReply['result']) => void; timer: number; kind: SolverRequest['kind'] };
 
+const DEFAULT_TIMEOUT_MS = 5000;
+
+export function sanitizeTimeoutMs(ms: number): number {
+	return typeof ms === 'number' && Number.isFinite(ms) && ms > 0 ? ms : DEFAULT_TIMEOUT_MS;
+}
+
 export function timeoutMessage(ms: number): string {
-	const s = ms / 1000;
+	const s = sanitizeTimeoutMs(ms) / 1000;
 	return `The solve took longer than ${s} ${s === 1 ? 'second' : 'seconds'} and was stopped`;
 }
 
@@ -64,8 +70,15 @@ export class SolverRunner {
 
 	/** Stops the worker and ends each open request with an error. */
 	stop(error = 'The solver was stopped'): void {
-		this.worker?.terminate();
+		const w = this.worker;
 		this.worker = null;
+		if (w) {
+			try {
+				w.terminate();
+			} catch {
+				// Worker may already be terminated.
+			}
+		}
 		for (const [id, p] of this.pending) {
 			window.clearTimeout(p.timer);
 			p.resolve({ ok: false, error });
@@ -83,6 +96,7 @@ export class SolverRunner {
 			return null;
 		}
 		w.onmessage = (ev) => {
+			if (!ev?.data || typeof ev.data.id !== 'number') return;
 			const p = this.pending.get(ev.data.id);
 			if (!p) return;
 			window.clearTimeout(p.timer);
@@ -90,7 +104,7 @@ export class SolverRunner {
 			p.resolve(ev.data.result);
 		};
 		w.onerror = (ev) => {
-			console.error('Pocket Symbolic Solver: worker error', ev.message);
+			console.error('Pocket Symbolic Solver: worker error', ev?.message ?? 'unknown');
 			this.stop('The solver stopped with an error');
 		};
 		this.worker = w;
@@ -105,9 +119,14 @@ export class SolverRunner {
 				return;
 			}
 			const id = this.nextId++;
-			const timer = window.setTimeout(() => this.stop(timeoutMessage(this.timeoutMs)), this.timeoutMs);
+			const limit = sanitizeTimeoutMs(this.timeoutMs);
+			const timer = window.setTimeout(() => this.stop(timeoutMessage(limit)), limit);
 			this.pending.set(id, { resolve, timer, kind: req.kind });
-			w.postMessage({ ...req, id });
+			try {
+				w.postMessage({ ...req, id });
+			} catch {
+				this.stop('The solver stopped with an error');
+			}
 		});
 	}
 }

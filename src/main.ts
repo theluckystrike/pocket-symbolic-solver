@@ -14,9 +14,12 @@ declare const PSS_WORKER_SOURCE: string;
 /** How often to ask the license state whether a check is due. It sends a request only when signed in and due (7 days). */
 const PRO_TICK_MS = 6 * 60 * 60 * 1000;
 
-/** The selection as an equation: one line, without $ signs or backticks around it. */
+/** The selection as an equation: one line, without BOM, CRLF, $ signs or backticks around it. */
 export function equationFromSelection(sel: string): string {
+	if (typeof sel !== 'string') return '';
 	return sel
+		.replace(/^\uFEFF/, '')
+		.replace(/\r\n?/g, '\n')
 		.replace(/^\s*(?:\$\$?|`)|(?:\$\$?|`)\s*$/g, '')
 		.replace(/\s*\n\s*/g, ' ')
 		.trim();
@@ -70,7 +73,12 @@ export default class PocketSymbolicSolverPlugin extends Plugin {
 	}
 
 	onunload(): void {
+		const modal = this.openModal;
+		this.openModal = null;
+		modal?.close();
 		this.runner.stop();
+		this.pro = null;
+		this.settingTab = null;
 		resetPro();
 	}
 

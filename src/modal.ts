@@ -14,10 +14,13 @@ export function needsPro(feature: string): void {
  * under a table is a row of that table.
  */
 export function insertBlockBelow(editor: Pick<Editor, 'getCursor' | 'getLine' | 'lineCount' | 'replaceRange'>, block: string): void {
+	const lineCount = editor.lineCount();
+	if (lineCount <= 0) return;
 	const from = editor.getCursor('from');
 	const to = editor.getCursor('to');
-	const line = to.ch === 0 && to.line > from.line ? to.line - 1 : to.line;
-	const next = line + 1 < editor.lineCount() ? editor.getLine(line + 1) : '';
+	const rawLine = to.ch === 0 && to.line > from.line ? to.line - 1 : to.line;
+	const line = Math.max(0, Math.min(lineCount - 1, rawLine));
+	const next = line + 1 < lineCount ? editor.getLine(line + 1) : '';
 	editor.replaceRange(`\n\n${block}${next.trim() ? '\n' : ''}`, { line, ch: editor.getLine(line).length });
 }
 
@@ -37,6 +40,7 @@ export class SolveModal extends Modal {
 	private tableBtn: ButtonComponent | null = null;
 	/** Changes on each solve, so an old reply cannot overwrite a new one. */
 	private seq = 0;
+	private focusTimer: number | null = null;
 
 	constructor(
 		app: App,
@@ -132,11 +136,20 @@ export class SolveModal extends Modal {
 		if (isPro()) this.renderPro(contentEl);
 		else contentEl.createDiv({ cls: 'pss-pro-hint setting-item-description', text: 'Pro adds saved equations, named parameter sets, tables of results and history search.' });
 
-		window.setTimeout(() => (this.equation ? this.symbolInput : this.equationInput).focus(), 0);
+		this.focusTimer = window.setTimeout(() => {
+			this.focusTimer = null;
+			(this.equation ? this.symbolInput : this.equationInput).focus();
+		}, 0);
 		if (this.autoSolve) void this.solve();
 	}
 
 	onClose(): void {
+		this.seq++;
+		this.busy = false;
+		if (this.focusTimer !== null) {
+			window.clearTimeout(this.focusTimer);
+			this.focusTimer = null;
+		}
 		if (this.plugin.openModal === this) this.plugin.openModal = null;
 		this.contentEl.empty();
 	}

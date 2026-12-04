@@ -76,25 +76,29 @@ export function normalizeData(raw: unknown): PocketSymbolicSolverData {
 			.map((x) => ({ name: x.name as string, table: x.table as string }))
 			.slice(0, SAVED_MAX),
 		history: list(d.history)
-			.filter((x) => str(x.equation) && str(x.symbol) && str(x.result) && typeof x.at === 'number')
+			.filter((x) => str(x.equation) && str(x.symbol) && str(x.result) && typeof x.at === 'number' && Number.isFinite(x.at))
 			.map((x) => ({ equation: x.equation as string, symbol: x.symbol as string, result: x.result as string, at: x.at as number }))
 			.slice(0, HISTORY_MAX),
 	};
 }
 
+function safeLimit(max: number): number {
+	return Number.isFinite(max) && max > 0 ? Math.floor(max) : 0;
+}
+
 /** Adds or replaces (same name) an item at the top of a list. */
 export function upsertByName<T extends { name: string }>(items: T[], item: T, max = SAVED_MAX): T[] {
-	return [item, ...items.filter((x) => x.name !== item.name)].slice(0, max);
+	return [item, ...items.filter((x) => x.name !== item.name)].slice(0, safeLimit(max));
 }
 
 /** Adds a solve to the top of the history. The same equation and symbol move to the top, not in two places. */
 export function addHistory(history: HistoryEntry[], entry: HistoryEntry, max = HISTORY_MAX): HistoryEntry[] {
-	return [entry, ...history.filter((h) => !(h.equation === entry.equation && h.symbol === entry.symbol))].slice(0, max);
+	return [entry, ...history.filter((h) => !(h.equation === entry.equation && h.symbol === entry.symbol))].slice(0, safeLimit(max));
 }
 
 /** History entries that hold each word of the query (case-insensitive), newest first. */
 export function searchHistory(history: HistoryEntry[], query: string): HistoryEntry[] {
-	const words = query.toLowerCase().split(/\s+/).filter(Boolean);
+	const words = (typeof query === 'string' ? query : '').toLowerCase().split(/\s+/).filter(Boolean);
 	return history.filter((h) => {
 		const text = `${h.equation} ${h.symbol} ${h.result}`.toLowerCase();
 		return words.every((w) => text.includes(w));

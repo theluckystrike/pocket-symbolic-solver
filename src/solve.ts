@@ -80,9 +80,15 @@ export function hasImaginary(text: string): boolean {
 	return testAlts(text, IMAGINARY);
 }
 
+/** Strips UTF-8 BOM and normalizes CRLF/CR line endings. Safe on nullish/non-string input. */
+function cleanInput(text: string): string {
+	if (typeof text !== 'string') return '';
+	return text.replace(/^\uFEFF/, '').replace(/\r\n?/g, '\n');
+}
+
 /** Splits "lhs=rhs" into an expression equal to 0. No "=" means "expr = 0". Returns null for two or more "=". */
 export function toZeroForm(input: string): string | null {
-	const parts = input.split('=');
+	const parts = cleanInput(input).split('=');
 	if (parts.length > 2) return null;
 	if (parts.length === 1) return parts[0]!.trim();
 	const lhs = parts[0]!.trim();
@@ -96,8 +102,8 @@ export function toZeroForm(input: string): string | null {
  * Errors are short sentences for the modal. The function does not throw.
  */
 export function solveEquation(equation: string, symbol: string): SolveResult {
-	const input = equation.trim();
-	const sym = symbol.trim();
+	const input = cleanInput(equation).trim();
+	const sym = cleanInput(symbol).trim();
 	if (!input) return { ok: false, error: 'Type an equation' };
 	if (input.length > MAX_INPUT) return { ok: false, error: `The equation is longer than ${MAX_INPUT} characters` };
 	if (!SYMBOL_RE.test(sym)) return { ok: false, error: 'Type one symbol, for example x' };
@@ -157,7 +163,7 @@ export function insertText(symbolTeX: string, solutions: Solution[]): string {
 /** Parses "F=10, m=2" (or one pair per line) into values. Returns null for a bad pair. */
 export function parseParams(text: string): Record<string, string> | null {
 	const out: Record<string, string> = {};
-	for (const part of text.split(/[,;\n]/)) {
+	for (const part of cleanInput(text).split(/[,;\n]/)) {
 		const p = part.trim();
 		if (!p) continue;
 		const m = /^([A-Za-z][A-Za-z0-9_]*)\s*=\s*(.+)$/.exec(p);
@@ -199,8 +205,9 @@ export function substitute(zeroForm: string, symbol: string, solution: string, v
  * header: the parameter names, rows: values in the same sequence.
  */
 export function substituteTable(equation: string, symbol: string, solutions: string[], header: string[], rows: string[][]): TableResult {
-	const zero = toZeroForm(equation.trim());
+	const zero = toZeroForm(cleanInput(equation).trim());
 	if (zero === null || parse(zero) === null) return { ok: false, error: 'Cannot parse the equation' };
+	if (!Array.isArray(solutions) || solutions.length === 0) return { ok: false, error: 'No solutions to evaluate' };
 	if (header.length === 0) return { ok: false, error: 'Type the parameter names in the first line' };
 	if (rows.length === 0) return { ok: false, error: 'Type one or more rows of values' };
 	if (rows.length > 200) return { ok: false, error: 'Use 200 rows or fewer' };
@@ -238,7 +245,7 @@ export function parseTable(text: string): { header: string[]; rows: string[][] }
 			.replace(/\|\s*$/, '')
 			.split(/[,\t|]/)
 			.map((c) => c.trim());
-	const lines = text
+	const lines = cleanInput(text)
 		.split('\n')
 		.map((l) => l.trim())
 		.filter((l) => l && !/^\|?\s*:?-{3,}/.test(l));
@@ -257,7 +264,8 @@ export function solveToInsert(equation: string, symbol: string): { insert: strin
  * "cancel" and a failed solve give the same text back. The modal does the same with Editor.replaceSelection.
  */
 export function noteAfter(note: string, from: number, to: number, symbol: string, action: 'insert' | 'cancel'): string {
-	if (action === 'cancel') return note;
+	if (action === 'cancel' || typeof note !== 'string') return note;
+	if (!Number.isFinite(from) || !Number.isFinite(to) || from < 0 || to < from || to > note.length) return note;
 	const r = solveToInsert(note.slice(from, to), symbol);
 	return 'insert' in r ? note.slice(0, from) + r.insert + note.slice(to) : note;
 }
