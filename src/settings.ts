@@ -121,7 +121,24 @@ export class PocketSymbolicSolverSettingTab extends PluginSettingTab {
 	productSettingDefinitions(): SettingDefinitionItem[] {
 		const d = this.plugin.data;
 		return [
-			{ name: 'Pro catalog value', visible: () => !this.plugin.pro || proNoticeKind(this.plugin.pro) === 'pitch', render: (setting: Setting) => { setting.settingEl.empty(); renderProValueCard(setting.settingEl, { pluginId: 'pocket-symbolic-solver', surface: 'settings', detail: PRO_UI.proSummary }); } }, ...(this.plugin.pro ? sponsorsSettingItems(this.plugin.pro, PRO_UI) : []),
+			{
+				name: 'Pro catalog value',
+				visible: () => !this.plugin.pro || proNoticeKind(this.plugin.pro) === 'pitch',
+				render: (setting: Setting) => {
+					setting.settingEl.empty();
+					renderProValueCard(setting.settingEl, {
+						pluginId: 'pocket-symbolic-solver',
+						surface: 'settings',
+						detail: PRO_UI.proSummary,
+						proFeatures: [
+							'Generate Markdown result tables by plugging parameter tables directly into solved equations',
+							'Save named equations and reusable parameter sets for one-click loading in the solver modal',
+							'Search your last 200 solves by equation, symbol, or result to reload and re-solve instantly',
+						],
+					});
+				},
+			},
+			...(this.plugin.pro ? sponsorsSettingItems(this.plugin.pro, PRO_UI) : []),
 			{
 				name: 'Time limit',
 				desc: `Seconds that one solve can take before the plugin stops it, from ${TIMEOUT_MIN} to ${TIMEOUT_MAX}.`,
